@@ -6,7 +6,7 @@ const sans = Inter_Tight({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "Schema Extract: relevant pages",
+  title: "Page Picker: relevant pages",
   description: "Cut a PDF down to the pages that hold the fields in your schema.",
 };
 

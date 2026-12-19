@@ -16,6 +16,7 @@
   --btn-text: #ffffff;
   --editor: #262624;
   --editor-gutter: #6f6c66;
+  --editor-thumb: #5b5750;
   --tk-key: #9fe0b9;
   --tk-str: #f0b285;
   --tk-num: #9cc8f0;
@@ -44,6 +45,7 @@
   --btn-text: #191816;
   --editor: #121210;
   --editor-gutter: #5e5b55;
+  --editor-thumb: #4a4740;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
   --sheet: #2b2a26;
   --sheet-line: #45423c;
@@ -179,72 +181,60 @@ h1 {
   max-width: 560px;
 }
 
+/* ---------------------------------------------------------- hero animation */
+/* Pages leave the source PDF (left), pause under the schema lens (middle); relevant
+   pages light up and land in the output PDF (right), the others fall away. Each
+   .fly page runs the same 6s loop, staggered by 1.2s from the markup. */
+
 .illustration {
   position: relative;
   height: 220px;
 }
 
-.sparkle {
+.stack {
   position: absolute;
-  right: 6px;
-  top: 0;
-  color: var(--accent);
-  opacity: 0.45;
+  top: 46px;
+  width: 92px;
+  height: 118px;
+  border-radius: 12px;
 }
 
-.sheet {
-  position: absolute;
-  background: var(--sheet);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-  padding: 22px 18px;
+.stack-src {
+  left: 2%;
+  padding: 18px 14px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
+  background: var(--sheet);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow), 6px -6px 0 -1px var(--sheet), 6px -6px 0 0 var(--border),
+    12px -12px 0 -1px var(--sheet), 12px -12px 0 0 var(--border);
 }
 
-.sheet i,
-.sheet b {
-  display: block;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--sheet-line);
+.stack-out {
+  right: 2%;
+  border: 1.5px dashed var(--rule);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
 }
 
-.sheet-left {
-  left: 4%;
-  top: 22px;
-  width: 132px;
-  height: 160px;
-  transform: rotate(-5deg);
-}
-
-.sheet-right {
-  right: 3%;
-  top: 46px;
-  width: 160px;
-  height: 148px;
-  transform: rotate(3deg);
-  gap: 13px;
-}
-
-.sheet-right .row {
-  display: flex;
-  gap: 7px;
-}
-
-.sheet-right b {
-  width: 30%;
-  height: 6px;
-  background: var(--accent);
-  opacity: 0.9;
+.stack-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -26px;
+  text-align: center;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  white-space: nowrap;
 }
 
 .pdf-tag {
   position: absolute;
-  left: -4px;
-  bottom: -10px;
+  left: -6px;
+  bottom: -9px;
+  z-index: 3;
   background: var(--btn);
   color: var(--btn-text);
   font-size: 10px;
@@ -254,35 +244,130 @@ h1 {
   transform: rotate(-6deg);
 }
 
-.brace-tag {
+.pdf-tag.accent {
+  left: auto;
+  right: -6px;
+  background: var(--accent);
+  color: #fff;
+  transform: rotate(5deg);
+}
+
+.lens {
   position: absolute;
-  right: -12px;
-  top: -14px;
-  width: 32px;
-  height: 32px;
+  left: 50%;
+  /* centred over the page's stop (top 54px), with a 14px gap so it never touches it */
+  top: 0;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
   display: grid;
   place-items: center;
+  border-radius: 11px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  box-shadow: var(--shadow);
   color: var(--accent);
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 4;
 }
 
-.connector {
+/* short dashed beam from the scanner down to the page below it */
+.lens::before {
+  content: "";
   position: absolute;
-  left: 40%;
-  top: 28px;
-  width: 80px;
-  height: 30px;
-  stroke: var(--faint);
-  stroke-width: 1.2;
+  left: 50%;
+  top: 100%;
+  height: 14px;
+  border-left: 1.5px dashed var(--accent);
+  opacity: 0.5;
 }
 
-.connector circle {
-  fill: var(--accent);
-  stroke: none;
+.lens::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 11px;
+  border: 2px solid var(--accent);
+  opacity: 0;
+  animation: lens-pulse 1.2s ease-out infinite;
+}
+
+@keyframes lens-pulse {
+  0%, 30% { transform: scale(1); opacity: 0; }
+  40% { opacity: 0.55; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+
+.fly {
+  position: absolute;
+  left: calc(2% + 8px);
+  top: 54px;
+  width: 76px;
+  height: 98px;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--sheet);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  z-index: 2;
+  --fly-ease: cubic-bezier(0.45, 0, 0.25, 1);
+}
+
+.fly i,
+.fly b {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--sheet-line);
+}
+
+.fly b {
+  width: 60%;
+  /* same 6s loop as its page; the page's delay is passed down */
+  animation: row-light 6s var(--fly-ease) infinite both;
+  animation-delay: inherit;
+}
+
+/* full shorthands (a name-less shorthand is minified to "animation: none") */
+.fly.keep { animation: fly-keep 6s var(--fly-ease) infinite both; }
+.fly.drop { animation: fly-drop 6s var(--fly-ease) infinite both; }
+
+/* shared first half: out of the stack, up to the lens, hold */
+@keyframes fly-keep {
+  0% { left: calc(2% + 8px); top: 54px; opacity: 0; transform: rotate(-4deg) scale(0.96); }
+  6% { opacity: 1; }
+  18%, 26% { left: calc(50% - 38px); top: 54px; transform: rotate(0) scale(1);
+             border-color: var(--border); }
+  22% { border-color: var(--accent); }
+  40%, 86% { left: calc(98% - 84px + var(--o, 0px)); top: calc(56px + var(--o, 0px));
+             opacity: 1; transform: rotate(2deg) scale(0.94); border-color: var(--accent); }
+  100% { left: calc(98% - 84px + var(--o, 0px)); top: calc(56px + var(--o, 0px));
+         opacity: 0; transform: rotate(2deg) scale(0.94); border-color: var(--accent); }
+}
+
+@keyframes fly-drop {
+  0% { left: calc(2% + 8px); top: 54px; opacity: 0; transform: rotate(-4deg) scale(0.96); }
+  6% { opacity: 1; }
+  18%, 26% { left: calc(50% - 38px); top: 54px; opacity: 1; transform: rotate(0) scale(1); }
+  40%, 100% { left: calc(50% - 30px); top: 150px; opacity: 0; transform: rotate(14deg) scale(0.9); }
+}
+
+/* the relevant row turns accent while the page sits under the lens */
+@keyframes row-light {
+  0%, 18% { background: var(--sheet-line); }
+  24%, 100% { background: var(--accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fly.keep, .fly.drop, .fly b, .lens::after { animation: none; }
+  .fly.keep { opacity: 1; left: calc(98% - 84px); top: 56px; border-color: var(--accent); }
+  .fly.keep b { background: var(--accent); }
 }
 
 /* ------------------------------------------------------------------- cards */
@@ -291,7 +376,17 @@ h1 {
   display: grid;
   grid-template-columns: 1fr 1.48fr;
   gap: 24px;
-  align-items: start;
+  align-items: stretch; /* both cards as tall as the taller (schema) one */
+}
+
+/* source card: file at the top, strictness + run button at the bottom */
+.card-source {
+  display: flex;
+  flex-direction: column;
+}
+
+.card-source .setting {
+  margin-top: auto;
 }
 
 .card {
@@ -623,19 +718,42 @@ h1 {
   position: relative;
   background: var(--editor);
   border-radius: 12px;
-  height: 420px;
+  height: 300px;
   overflow: hidden;
 }
 
 .editor-scroll {
   height: 100%;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--editor-thumb) transparent;
   display: flex;
   align-items: flex-start;
   padding: 16px 0;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 13.5px;
   line-height: 24px;
+}
+
+/* editor scrollbar: thin, warm, on the dark editor background (Chrome/Edge/Safari) */
+.editor-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.editor-scroll::-webkit-scrollbar-track,
+.editor-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.editor-scroll::-webkit-scrollbar-thumb {
+  background: var(--editor-thumb);
+  border-radius: 10px;
+  border: 3px solid var(--editor);
+}
+.editor-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+.editor-scroll::-webkit-scrollbar-button {
+  display: none;
 }
 
 .gutter {
@@ -1025,4 +1143,12 @@ h1 {
   width: 8px;
   height: 8px;
   border-radius: 2px;
+}
+
+/* text lines on the source PDF's top page */
+.stack-src i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--sheet-line);
 }

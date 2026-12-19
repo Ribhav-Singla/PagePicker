@@ -34,6 +34,8 @@ function formatDuration(ms: number) {
 
 const DEFAULT_SCHEMA = JSON.stringify(defaultSchema, null, 2);
 const MAX_CHARS = 20_000;
+// Hero animation: which flying pages are "relevant" (land in the output PDF).
+const FLY_PAGES = [false, true, false, false, true];
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -299,7 +301,7 @@ export default function Home() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
-            SCHEMA EXTRACT <span className="brand-rule" />
+            PAGE PICKER <span className="brand-rule" />
           </div>
           <div className="topbar-right">
             <span className="tagline">PDF → RELEVANT PAGES</span>
@@ -324,32 +326,43 @@ export default function Home() {
               key.
             </p>
           </div>
+          {/* Pages leave the source PDF, pass the schema lens; relevant ones land in the
+              output PDF, the rest fall away. Pure CSS loop (see "hero animation" in CSS). */}
           <div className="illustration" aria-hidden>
-            <span className="sparkle">{Icon.sparkle}</span>
-            <div className="sheet sheet-left">
+            <div className="stack stack-src">
               <i style={{ width: "78%" }} />
-              <i style={{ width: "58%" }} />
+              <i style={{ width: "56%" }} />
               <i style={{ width: "68%" }} />
-              <i style={{ width: "40%" }} />
+              <i style={{ width: "44%" }} />
+              <i style={{ width: "62%" }} />
               <span className="pdf-tag">PDF</span>
+              <span className="stack-label">all pages</span>
             </div>
-            <svg className="connector" viewBox="0 0 80 30">
-              <path d="M2 22 C 22 2, 50 2, 78 22" fill="none" strokeDasharray="3 4" />
-              <circle cx="47" cy="7.5" r="2.6" />
-            </svg>
-            <div className="sheet sheet-right">
-              <div className="row"><b /><i style={{ width: "62%" }} /></div>
-              <div className="row"><b style={{ width: "22%" }} /><i style={{ width: "70%" }} /></div>
-              <div className="row"><b style={{ width: "34%" }} /><i style={{ width: "44%" }} /></div>
-              <div className="row"><b style={{ width: "26%" }} /><i style={{ width: "52%" }} /></div>
-              <span className="brace-tag">{"{ }"}</span>
+            <div className="lens">
+              <span>{"{ }"}</span>
             </div>
+            <div className="stack stack-out">
+              <span className="pdf-tag accent">PDF</span>
+              <span className="stack-label">relevant only</span>
+            </div>
+            {FLY_PAGES.map((keep, i) => (
+              <div
+                key={i}
+                className={`fly ${keep ? "keep" : "drop"}`}
+                style={{ animationDelay: `${i * 1.2}s`, ["--o" as string]: `${(i % 3) * 4}px` } as React.CSSProperties}
+              >
+                <i style={{ width: "80%" }} />
+                {keep ? <b /> : <i style={{ width: "55%" }} />}
+                <i style={{ width: "66%" }} />
+                <i style={{ width: "42%" }} />
+              </div>
+            ))}
           </div>
         </section>
 
         <section className="grid">
           {/* 01 SOURCE PDF ------------------------------------------------ */}
-          <div className="card">
+          <div className="card card-source">
             <div className="card-head">
               <h2>
                 <span className="step">01</span> SOURCE PDF
@@ -530,7 +543,7 @@ export default function Home() {
         {result && <ResultCard result={result} innerRef={resultRef} />}
       </main>
 
-      <footer className="footer">Runs locally · PageIndex Flash + schema-driven page scoring</footer>
+      <footer className="footer">Schema-driven</footer>
     </>
   );
 }
@@ -540,7 +553,7 @@ function TimingBreakdown({ timings }: { timings: Result["timings"] }) {
   if (serverMs == null || pipelineMs == null) return null;
 
   const parts = [
-    { key: "pipeline", label: "Pipeline (tree + scoring + PDF)", ms: pipelineMs },
+    { key: "pipeline", label: "Pipeline", ms: pipelineMs },
     { key: "server", label: "Server overhead", ms: Math.max(0, serverMs - pipelineMs) },
     { key: "transfer", label: "Upload & download", ms: Math.max(0, totalMs - serverMs) },
   ];
@@ -578,9 +591,10 @@ function ResultCard({ result, innerRef }: { result: Result; innerRef: React.Ref<
   const { report } = result;
   const kept = report.selected_pages.length;
   const pct = Math.round((1 - kept / report.total_pages) * 100);
-  const maxScore = Math.max(1, ...report.pages.map((p) => p.fields_found.length));
-  const found = Object.keys(report.concepts_found);
-  const missing = Object.keys(report.concepts_not_found);
+  // Used by the hidden page-scores / fields section below.
+  // const maxScore = Math.max(1, ...report.pages.map((p) => p.fields_found.length));
+  // const found = Object.keys(report.concepts_found);
+  // const missing = Object.keys(report.concepts_not_found);
 
   return (
     <section className="card result" ref={innerRef}>
@@ -619,6 +633,7 @@ function ResultCard({ result, innerRef }: { result: Result; innerRef: React.Ref<
 
       <TimingBreakdown timings={result.timings} />
 
+      {/* Hidden for now: page scores and found / not-found fields.
       <div className="result-grid">
         <div>
           <h3>Page scores</h3>
@@ -655,6 +670,7 @@ function ResultCard({ result, innerRef }: { result: Result; innerRef: React.Ref<
           </div>
         </div>
       </div>
+      */}
     </section>
   );
 }
