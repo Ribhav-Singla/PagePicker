@@ -1,0 +1,72 @@
+{
+  "CoveredMembers": [
+    {
+      "DateOfBirth": "string",
+      "DateOfEnrollment": "string",
+      "FullName": "string",
+      "Gender": "string",
+      "HeightInInch": "number",
+      "PortalityDetails": [
+        {
+          "PreviousInsurerName": "string",
+          "PreviousPlanID": "number",
+          "PreviousPlanName": "string",
+          "PreviousPolicyEndDate": "string",
+          "PreviousPolicyNumber": "string",
+          "PreviousPolicyStartDate": "string",
+          "PreviousPolicyTermInYears": "number",
+          "PreviousPremium": "number",
+          "PreviousSumInsured": "number",
+          "PreviousSupplierID": "number"
+        }
+      ],
+      "PreExistingDiseases": [
+        {
+          "DiagnosisDate": "string",
+          "DiseaseName": "string",
+          "TreatmentDetails": "string"
+        }
+      ],
+      "RelationWithProposer": "string",
+      "SumInsured": "number",
+      "WeightInKgs": "number"
+    }
+  ],
+  "InvalidReason": "string",
+  "IsValidPolicyDocument": "boolean",
+  "PolicyDetails": {
+    "NoClaimBonus": "number",
+    "NomineeDetails": {
+      "DateOfBirth": "string",
+      "FullName": "string",
+      "RelationWithProposer": "string"
+    },
+    "PlanID": "number",
+    "PlanName": "string",
+    "PolicyEndDate": "string",
+    "PolicyNumber": "string",
+    "PolicyStartDate": "string",
+    "PolicyTermInYears": "number",
+    "Premium": "number",
+    "SumInsured": "number",
+    "SupplierID": "number",
+    "SupplierName": "string"
+  },
+  "ProposerDetail": {
+    "Address": {
+      "AddressLine1": "string",
+      "AddressLine2": "string",
+      "AddressLine3": "string",
+      "City": "string",
+      "Country": "string",
+      "Pincode": "number",
+      "State": "string"
+    },
+    "DateOfBirth": "string",
+    "EmailID": "string",
+    "FullName": "string",
+    "Gender": "string",
+    "MobileNumber": "string",
+    "PanNo": "string"
+  }
+}
