@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import defaultSchema from "./defaultSchema.json";
+import Hero from "@/components/Hero";
+import Topbar from "@/components/Topbar";
 
 type PageScore = { page: number; kept: boolean; fields_found: string[] };
 type Report = {
@@ -34,8 +36,6 @@ function formatDuration(ms: number) {
 
 const DEFAULT_SCHEMA = JSON.stringify(defaultSchema, null, 2);
 const MAX_CHARS = 20_000;
-// Hero animation: which flying pages are "relevant" (land in the output PDF).
-const FLY_PAGES = [false, true, false, false, true];
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -106,17 +106,6 @@ function base64ToBlob(b64: string, type: string) {
 /* -------------------------------------------------------------------- icons */
 
 const Icon = {
-  sun: (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </svg>
-  ),
-  moon: (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
-      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
-    </svg>
-  ),
   upload: (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6">
       <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97" />
@@ -167,18 +156,11 @@ const Icon = {
       <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
     </svg>
   ),
-  sparkle: (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
-      <path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z" />
-    </svg>
-  ),
 };
 
 /* --------------------------------------------------------------------- page */
 
 export default function Home() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [schemaText, setSchemaText] = useState(DEFAULT_SCHEMA);
@@ -199,16 +181,6 @@ export default function Home() {
   const highlighted = useMemo(() => highlightJson(schemaText), [schemaText]);
 
   useEffect(() => {
-    const t = document.documentElement.dataset.theme;
-    if (t === "dark" || t === "light") setTheme(t);
-    else if (window.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark");
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
-
-  useEffect(() => {
     if (!running) return;
     const start = Date.now();
     setElapsed(0);
@@ -219,14 +191,6 @@ export default function Home() {
   useEffect(() => () => {
     if (result) URL.revokeObjectURL(result.url);
   }, [result]);
-
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    try {
-      localStorage.setItem("theme", next);
-    } catch {}
-  }
 
   function pickFile(f: File | undefined | null) {
     if (!f) return;
@@ -298,67 +262,10 @@ export default function Home() {
 
   return (
     <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand">
-            PAGE PICKER <span className="brand-rule" />
-          </div>
-          <div className="topbar-right">
-            <span className="tagline">PDF → RELEVANT PAGES</span>
-            <button className="icon-btn round" onClick={toggleTheme} aria-label="Toggle theme">
-              {theme === "dark" ? Icon.moon : Icon.sun}
-            </button>
-          </div>
-        </div>
-      </header>
+      <Topbar />
 
       <main className="container">
-        <section className="hero">
-          <div>
-            <h1>
-              Cut any PDF down to
-              <br />
-              the pages that matter.
-            </h1>
-            <p className="lede">
-              Policies, invoices, contracts, reports: upload a PDF, describe the fields you need, and
-              get back a smaller PDF holding only the pages where those fields appear. No LLM, no API
-              key.
-            </p>
-          </div>
-          {/* Pages leave the source PDF, pass the schema lens; relevant ones land in the
-              output PDF, the rest fall away. Pure CSS loop (see "hero animation" in CSS). */}
-          <div className="illustration" aria-hidden>
-            <div className="stack stack-src">
-              <i style={{ width: "78%" }} />
-              <i style={{ width: "56%" }} />
-              <i style={{ width: "68%" }} />
-              <i style={{ width: "44%" }} />
-              <i style={{ width: "62%" }} />
-              <span className="pdf-tag">PDF</span>
-              <span className="stack-label">all pages</span>
-            </div>
-            <div className="lens">
-              <span>{"{ }"}</span>
-            </div>
-            <div className="stack stack-out">
-              <span className="pdf-tag accent">PDF</span>
-              <span className="stack-label">relevant only</span>
-            </div>
-            {FLY_PAGES.map((keep, i) => (
-              <div
-                key={i}
-                className={`fly ${keep ? "keep" : "drop"}`}
-                style={{ animationDelay: `${i * 1.2}s`, ["--o" as string]: `${(i % 3) * 4}px` } as React.CSSProperties}
-              >
-                <i style={{ width: "80%" }} />
-                {keep ? <b /> : <i style={{ width: "55%" }} />}
-                <i style={{ width: "66%" }} />
-                <i style={{ width: "42%" }} />
-              </div>
-            ))}
-          </div>
-        </section>
+        <Hero />
 
         <section className="grid">
           {/* 01 SOURCE PDF ------------------------------------------------ */}

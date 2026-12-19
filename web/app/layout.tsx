@@ -10,8 +10,9 @@ export const metadata: Metadata = {
   description: "Cut a PDF down to the pages that hold the fields in your schema.",
 };
 
-// Set the theme before paint so there is no light/dark flash.
-const themeScript = `try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}`;
+// Set the theme before paint so there is no light/dark flash: the saved choice, else the
+// system preference. Topbar reads it from <html data-theme> and the toggle updates it.
+const themeScript = `try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
