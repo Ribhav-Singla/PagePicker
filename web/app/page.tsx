@@ -20,10 +20,12 @@ type Result = {
   sizeBytes: number;
   originalSizeBytes: number;
   report: Report;
+  markdown: { fileName: string; url: string; sizeBytes: number; text: string } | null;
   timings: {
     totalMs: number; // click -> PDF ready in the browser
     serverMs: number | null; // request handled by the API route
     pipelineMs: number | null; // Python pipeline only
+    markdownMs: number | null; // PDF -> Markdown conversion (when asked for)
   };
 };
 
@@ -167,6 +169,7 @@ export default function Home() {
   const [showFields, setShowFields] = useState(false);
   const [copied, setCopied] = useState(false);
   const [minFields, setMinFields] = useState(3);
+  const [wantMarkdown, setWantMarkdown] = useState(false);
   const [running, setRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<{ message: string; detail?: string } | null>(null);
@@ -190,6 +193,7 @@ export default function Home() {
 
   useEffect(() => () => {
     if (result) URL.revokeObjectURL(result.url);
+    if (result?.markdown) URL.revokeObjectURL(result.markdown.url);
   }, [result]);
 
   function pickFile(f: File | undefined | null) {
@@ -225,6 +229,7 @@ export default function Home() {
       body.append("pdf", file);
       body.append("schema", JSON.stringify(validation.value));
       body.append("minFields", String(minFields));
+      body.append("markdown", String(wantMarkdown));
       const t0 = performance.now();
       const res = await fetch("/api/process", { method: "POST", body });
       const data = await res.json().catch(() => null);
@@ -242,16 +247,29 @@ export default function Home() {
         return;
       }
       const blob = base64ToBlob(data.pdf, "application/pdf");
+      const mdBlob =
+        typeof data.markdown === "string"
+          ? new Blob([data.markdown], { type: "text/markdown;charset=utf-8" })
+          : null;
       setResult({
         fileName: data.fileName,
         url: URL.createObjectURL(blob),
         sizeBytes: data.sizeBytes,
         originalSizeBytes: data.originalSizeBytes,
         report: data.report,
+        markdown: mdBlob
+          ? {
+              fileName: data.markdownFileName,
+              url: URL.createObjectURL(mdBlob),
+              sizeBytes: mdBlob.size,
+              text: data.markdown,
+            }
+          : null,
         timings: {
           totalMs: performance.now() - t0,
           serverMs: data.timings?.serverMs ?? null,
           pipelineMs: data.timings?.pipelineMs ?? null,
+          markdownMs: data.timings?.markdownMs ?? null,
         },
       });
       requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -348,6 +366,24 @@ export default function Home() {
               </div>
             </div>
 
+            <div className="setting setting-tight">
+              <div>
+                <label htmlFor="wantMarkdown">Markdown</label>
+                <p>Also get the kept pages as a .md file (text and tables).</p>
+              </div>
+              <button
+                id="wantMarkdown"
+                type="button"
+                role="switch"
+                aria-checked={wantMarkdown}
+                className={`switch${wantMarkdown ? " on" : ""}`}
+                onClick={() => setWantMarkdown((v) => !v)}
+                disabled={running}
+              >
+                <span className="switch-knob" />
+              </button>
+            </div>
+
             <button className="run-btn" onClick={run} disabled={!canRun}>
               {running ? (
                 <>
@@ -374,7 +410,7 @@ export default function Home() {
           </div>
 
           {/* 02 EXTRACTION SCHEMA ---------------------------------------- */}
-          <div className="card">
+          <div className="card card-schema">
             <div className="card-head">
               <h2>
                 <span className="step">02</span> EXTRACTION SCHEMA{" "}
@@ -460,12 +496,14 @@ export default function Home() {
 }
 
 function TimingBreakdown({ timings }: { timings: Result["timings"] }) {
-  const { totalMs, serverMs, pipelineMs } = timings;
+  const { totalMs, serverMs, pipelineMs, markdownMs } = timings;
   if (serverMs == null || pipelineMs == null) return null;
 
+  const md = markdownMs ?? 0;
   const parts = [
     { key: "pipeline", label: "Pipeline", ms: pipelineMs },
-    { key: "server", label: "Server overhead", ms: Math.max(0, serverMs - pipelineMs) },
+    ...(markdownMs != null ? [{ key: "markdown", label: "Markdown", ms: md }] : []),
+    { key: "server", label: "Server overhead", ms: Math.max(0, serverMs - pipelineMs - md) },
     { key: "transfer", label: "Upload & download", ms: Math.max(0, totalMs - serverMs) },
   ];
 
@@ -494,6 +532,130 @@ function TimingBreakdown({ timings }: { timings: Result["timings"] }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------- markdown view */
+
+// Inline **bold** only: the converter emits nothing else inline.
+function inline(text: string): React.ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+      <strong key={i}>{part.slice(2, -2)}</strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+const tableCells = (line: string) =>
+  line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+
+// Renders the subset of Markdown that pdf_to_markdown.py produces:
+// #/##/### headings, paragraphs, **bold** and pipe tables. Built as React
+// elements (no innerHTML), so text from the PDF is never treated as HTML.
+function renderMarkdown(md: string): React.ReactNode[] {
+  const lines = md.split("\n");
+  const out: React.ReactNode[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (!line.trim()) {
+      i++;
+    } else if (heading) {
+      const level = Math.min(heading[1].length + 1, 6);
+      const Tag = `h${level}` as "h2";
+      out.push(<Tag key={i}>{inline(heading[2])}</Tag>);
+      i++;
+    } else if (line.trim().startsWith("|")) {
+      const rows: string[][] = [];
+      let header: string[] | null = null;
+      const start = i;
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        const cells = tableCells(lines[i]);
+        if (cells.every((c) => /^:?-{2,}:?$/.test(c))) header = rows.pop() ?? null;
+        else rows.push(cells);
+        i++;
+      }
+      out.push(
+        <div className="md-table" key={start}>
+          <table>
+            {header && (
+              <thead>
+                <tr>{header.map((c, j) => <th key={j}>{inline(c)}</th>)}</tr>
+              </thead>
+            )}
+            <tbody>
+              {rows.map((row, r) => (
+                <tr key={r}>{row.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+    } else {
+      const start = i;
+      const para: string[] = [];
+      while (i < lines.length && lines[i].trim() && !/^#{1,6}\s/.test(lines[i]) && !lines[i].trim().startsWith("|")) {
+        para.push(lines[i]);
+        i++;
+      }
+      out.push(<p key={start}>{inline(para.join(" "))}</p>);
+    }
+  }
+  return out;
+}
+
+function MarkdownPanel({ markdown }: { markdown: NonNullable<Result["markdown"]> }) {
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"preview" | "raw">("preview");
+  const [copied, setCopied] = useState(false);
+  const rendered = useMemo(() => (open ? renderMarkdown(markdown.text) : null), [open, markdown.text]);
+  const lineCount = useMemo(() => markdown.text.split("\n").length, [markdown.text]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(markdown.text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard blocked: nothing to do */
+    }
+  };
+
+  return (
+    <div className={`md-panel${open ? " open" : ""}`}>
+      <button className="md-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="md-chevron" aria-hidden>▸</span>
+        <span className="md-title">Markdown</span>
+        <span className="md-meta">
+          {markdown.fileName} · {lineCount} lines · {formatBytes(markdown.sizeBytes)}
+        </span>
+      </button>
+      {open && (
+        <div className="md-body">
+          <div className="md-tools">
+            <div className="md-tabs" role="tablist">
+              <button role="tab" aria-selected={view === "preview"} className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}>
+                Preview
+              </button>
+              <button role="tab" aria-selected={view === "raw"} className={view === "raw" ? "active" : ""} onClick={() => setView("raw")}>
+                Raw
+              </button>
+            </div>
+            <button className="tool" onClick={copy}>
+              {copied ? Icon.check : Icon.copy} {copied ? "COPIED" : "COPY"}
+            </button>
+          </div>
+          {view === "preview" ? (
+            <div className="md-preview">{rendered}</div>
+          ) : (
+            <pre className="md-raw">{markdown.text}</pre>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -536,13 +698,23 @@ function ResultCard({ result, innerRef }: { result: Result; innerRef: React.Ref<
             <span className="stat-label">total time</span>
           </div>
         </div>
-        <a className="run-btn download" href={result.url} download={result.fileName}>
-          {Icon.download} Download {result.fileName}
-          <span className="size">{formatBytes(result.sizeBytes)}</span>
-        </a>
+        <div className="downloads">
+          <a className="run-btn download" href={result.url} download={result.fileName}>
+            {Icon.download} Download {result.fileName}
+            <span className="size">{formatBytes(result.sizeBytes)}</span>
+          </a>
+          {result.markdown && (
+            <a className="run-btn download secondary" href={result.markdown.url} download={result.markdown.fileName}>
+              {Icon.download} Download {result.markdown.fileName}
+              <span className="size">{formatBytes(result.markdown.sizeBytes)}</span>
+            </a>
+          )}
+        </div>
       </div>
 
       <TimingBreakdown timings={result.timings} />
+
+      {result.markdown && <MarkdownPanel markdown={result.markdown} />}
 
       {/* Hidden for now: page scores and found / not-found fields.
       <div className="result-grid">

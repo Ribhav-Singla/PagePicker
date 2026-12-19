@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Call Page Picker from your own code: POST a PDF and a schema, get back only the relevant pages.",
 };
 
-const BASE = "http://localhost:3000";
+const BASE = "https://pagepicker.vercel.app";
 const ENDPOINT = `${BASE}/api/v1/relevant-pages`;
 
 const SECTIONS = [
@@ -74,6 +74,22 @@ const EXAMPLES: { title: string; note: string; code: string }[] = [
   -F "schema=@schema.json"`,
   },
   {
+    title: "Markdown of the kept pages",
+    note: "?format=markdown returns the kept pages as Markdown (text, headings and tables) instead of the PDF.",
+    code: `curl -X POST "${ENDPOINT}?format=markdown" \\
+  -F "file=@policy.pdf" \\
+  -F "schema=@schema.json" \\
+  -o policy_relevant.md`,
+  },
+  {
+    title: "PDF and Markdown in one call",
+    note: "With ?format=json, add markdown=true to get the Markdown next to the base64 PDF.",
+    code: `curl -X POST "${ENDPOINT}?format=json" \\
+  -F "file=@policy.pdf" \\
+  -F "schema=@schema.json" \\
+  -F "markdown=true"`,
+  },
+  {
     title: "Extra labels for a field",
     note: "When a document prints a field under a name the schema doesn't use (PlanID printed as \"UIN\").",
     code: `curl -X POST ${ENDPOINT} \\
@@ -105,7 +121,8 @@ const JSON_SAMPLE = `{
   "pages": [
     { "page": 1, "kept": true, "fields_found": ["address", "mobilenumber", "policynumber"] }
   ],
-  "timings": { "pipelineMs": 9345, "serverMs": 9353 }
+  "markdown": "# policy (relevant pages)\\n\\n## Page 1\\n...",
+  "timings": { "pipelineMs": 9345, "markdownMs": 1040, "serverMs": 10393 }
 }`;
 
 const ERROR_SAMPLE = `{ "error": "The schema is not valid JSON." }`;
@@ -162,8 +179,9 @@ export default function DocsPage() {
             </div>
             <p className="docs-lead">
               Send a PDF and an extraction schema; get back a PDF holding only the pages where the
-              schema&apos;s fields appear. No sign-up or key needed. Examples use{" "}
-              <code>{BASE}</code>: replace it with the address where this app runs.
+              schema&apos;s fields appear, or the same pages as Markdown. No sign-up or key needed.
+              The hosted API is at <code>{BASE}</code>; if you run the app yourself, use its address
+              instead.
             </p>
 
             {/* ---------------------------------------------------- quick start */}
@@ -220,6 +238,15 @@ export default function DocsPage() {
                       wording the field name does not contain.
                     </td>
                   </tr>
+                  <tr>
+                    <td><code>markdown</code></td>
+                    <td>no</td>
+                    <td>
+                      <code>true</code> to also convert the kept pages to Markdown. Used with{" "}
+                      <code>format=json</code> (adds a <code>markdown</code> field). Can also be sent
+                      as a query parameter.
+                    </td>
+                  </tr>
                 </tbody>
               </table>
               <table>
@@ -237,6 +264,10 @@ export default function DocsPage() {
                   <tr>
                     <td><code>format=json</code></td>
                     <td>JSON with the PDF base64-encoded, the kept pages and the fields found / not found.</td>
+                  </tr>
+                  <tr>
+                    <td><code>format=markdown</code></td>
+                    <td>The body is the kept pages as Markdown (<code>text/markdown</code>), one <code>## Page N</code> section per page. Same summary headers.</td>
                   </tr>
                 </tbody>
               </table>
@@ -266,7 +297,8 @@ export default function DocsPage() {
               </table>
               <CodeBlock title="Response headers" code={HEADERS_SAMPLE} />
               <p>
-                With <code>?format=json</code>:
+                With <code>?format=json</code> (<code>markdown</code> appears only when you send{" "}
+                <code>markdown=true</code>):
               </p>
               <CodeBlock title="JSON response" code={JSON_SAMPLE} />
               <p className="note">

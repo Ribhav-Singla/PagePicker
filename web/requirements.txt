@@ -9,3 +9,5 @@ regex==2026.9.29
 python-dotenv==1.2.4
 requests==2.34.2
 sortedcontainers==2.4.0
+pdfplumber==0.11.10
+pdfminer.six==20260107

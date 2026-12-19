@@ -4,7 +4,7 @@ by `npm run dev` (scripts/api-server.mjs), with Next.js forwarding /api/* to it.
 Routes
     POST /api/process               used by the web UI: JSON with the PDF base64-encoded
     GET  /api/v1/relevant-pages     API reference (JSON)
-    POST /api/v1/relevant-pages     public API: the trimmed PDF (or JSON with ?format=json)
+    POST /api/v1/relevant-pages     public API: the trimmed PDF (?format=markdown: .md, ?format=json: JSON)
 """
 import base64
 import contextlib
@@ -22,6 +22,7 @@ from flask import Flask, Response, jsonify, request
 # The pipeline and the vendored pageindex package live in api/_lib.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "_lib"))
 import relevant_pages_pipeline as pipeline  # noqa: E402
+from pdf_to_markdown import pdf_to_markdown  # noqa: E402
 
 ON_VERCEL = bool(os.environ.get("VERCEL"))
 # Vercel functions accept request bodies up to 4.5 MB; leave room for the form fields.
@@ -92,8 +93,13 @@ def parse_json_object(text, what, required):
     return value
 
 
-def run_pipeline(pdf, schema_text, min_fields, aliases_text):
-    """Validate the inputs, run the pipeline, return the trimmed PDF and its report."""
+def truthy(value):
+    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def run_pipeline(pdf, schema_text, min_fields, aliases_text, markdown=False):
+    """Validate the inputs, run the pipeline, return the trimmed PDF and its report
+    (and, with markdown=True, the trimmed PDF converted to Markdown)."""
     if pdf is None or not pdf.filename:
         raise ApiError("Attach a PDF file.")
     if not pdf.filename.lower().endswith(".pdf"):
@@ -142,15 +148,30 @@ def run_pipeline(pdf, schema_text, min_fields, aliases_text):
         pipeline_ms = round((time.perf_counter() - pipeline_start) * 1000)
         out_bytes = Path(out_path).read_bytes()
 
+        base = re.sub(r"[^\w\- ]+", "_", re.sub(r"\.pdf$", "", pdf.filename, flags=re.I), flags=re.A) or "document"
+        md_text, markdown_ms = None, None
+        if markdown:
+            md_start = time.perf_counter()
+            try:
+                md_text = pdf_to_markdown(out_path, report["selected_pages"], title=f"{base} (relevant pages)")
+            except Exception as e:
+                print("[markdown] failed:", repr(e), file=sys.stderr)
+                raise ApiError("Converting the kept pages to Markdown failed.", 500, str(e)[-300:])
+            markdown_ms = round((time.perf_counter() - md_start) * 1000)
+
     report["source_pdf"] = pdf.filename
-    base = re.sub(r"[^\w\- ]+", "_", re.sub(r"\.pdf$", "", pdf.filename, flags=re.I), flags=re.A) or "document"
+    timings = {"pipelineMs": pipeline_ms}
+    if markdown_ms is not None:
+        timings["markdownMs"] = markdown_ms
+    timings["serverMs"] = round((time.perf_counter() - started) * 1000)
     return {
         "fileName": f"{base}_relevant.pdf",
+        "markdownFileName": f"{base}_relevant.md",
         "pdf_bytes": out_bytes,
+        "markdown": md_text,
         "originalSizeBytes": len(pdf_bytes),
         "report": report,
-        "timings": {"pipelineMs": pipeline_ms,
-                    "serverMs": round((time.perf_counter() - started) * 1000)},
+        "timings": timings,
     }
 
 
@@ -163,17 +184,21 @@ def process():
     """Used by the web UI."""
     try:
         r = run_pipeline(request.files.get("pdf"), request.form.get("schema"),
-                         request.form.get("minFields"), None)
+                         request.form.get("minFields"), None, truthy(request.form.get("markdown")))
     except ApiError as e:
         return error_response(e.message, e.status, e.detail)
-    return jsonify({
+    body = {
         "fileName": r["fileName"],
         "pdf": base64.b64encode(r["pdf_bytes"]).decode("ascii"),
         "sizeBytes": len(r["pdf_bytes"]),
         "originalSizeBytes": r["originalSizeBytes"],
         "timings": r["timings"],
         "report": r["report"],
-    })
+    }
+    if r["markdown"] is not None:
+        body["markdown"] = r["markdown"]
+        body["markdownFileName"] = r["markdownFileName"]
+    return jsonify(body)
 
 
 @app.route("/api/v1/relevant-pages", methods=["OPTIONS"])
@@ -198,8 +223,10 @@ def api_reference():
                 "minFields": "optional, 1-10, default 3. Keep a page when at least this many schema "
                              "fields appear on it.",
                 "aliases": 'optional. JSON of extra labels per field, e.g. {"PlanID": ["UIN"]}.',
+                "markdown": "optional, true/false. With format=json, also return the kept pages as Markdown.",
             },
-            "query": {"format": "'pdf' (default) or 'json'"},
+            "query": {"format": "'pdf' (default): the trimmed PDF. 'markdown': the kept pages as a "
+                                ".md file. 'json': PDF base64 + report (+ Markdown with markdown=true)."},
         },
         "errors": "JSON {error, detail?}: 400 bad input, 413 too large, 415 not a PDF, 422 no schema field found in the PDF, 500 pipeline failure.",
         "example": 'curl -X POST <host>/api/v1/relevant-pages -F "file=@policy.pdf" '
@@ -213,19 +240,32 @@ def api_reference():
 def api_relevant_pages():
     """Public API."""
     fmt = (request.args.get("format") or "pdf").lower()
-    if fmt not in ("pdf", "json"):
-        return error_response("format must be 'pdf' or 'json'.", 400, cors=True)
+    if fmt not in ("pdf", "json", "markdown", "md"):
+        return error_response("format must be 'pdf', 'markdown' or 'json'.", 400, cors=True)
+    want_md = fmt in ("markdown", "md") or truthy(request.form.get("markdown") or request.args.get("markdown"))
     try:
         r = run_pipeline(request.files.get("file") or request.files.get("pdf"),
                          text_field("schema"),
                          request.form.get("minFields") or request.form.get("min_fields"),
-                         text_field("aliases"))
+                         text_field("aliases"), want_md)
     except ApiError as e:
         return error_response(e.message, e.status, e.detail, cors=True)
 
     report = r["report"]
+    summary = {
+        "X-Total-Pages": str(report["total_pages"]),
+        "X-Selected-Pages": ",".join(map(str, report["selected_pages"])),
+        "X-Fields-Found": str(len(report["concepts_found"])),
+        "X-Fields-Not-Found": str(len(report["concepts_not_found"])),
+        "X-Processing-Ms": str(r["timings"]["serverMs"]),
+    }
+    if fmt in ("markdown", "md"):
+        return Response(r["markdown"], status=200, mimetype="text/markdown", headers={
+            **CORS_HEADERS, **summary,
+            "Content-Disposition": f'attachment; filename="{r["markdownFileName"]}"',
+        })
     if fmt == "json":
-        resp = jsonify({
+        body = {
             "fileName": r["fileName"],
             "pdfBase64": base64.b64encode(r["pdf_bytes"]).decode("ascii"),
             "sizeBytes": len(r["pdf_bytes"]),
@@ -236,18 +276,16 @@ def api_relevant_pages():
             "fieldsNotFound": report["concepts_not_found"],
             "pages": report["pages"],
             "timings": r["timings"],
-        })
+        }
+        if r["markdown"] is not None:
+            body["markdown"] = r["markdown"]
+        resp = jsonify(body)
         resp.headers.update(CORS_HEADERS)
         return resp
 
     return Response(r["pdf_bytes"], status=200, mimetype="application/pdf", headers={
-        **CORS_HEADERS,
+        **CORS_HEADERS, **summary,
         "Content-Disposition": f'attachment; filename="{r["fileName"]}"',
-        "X-Total-Pages": str(report["total_pages"]),
-        "X-Selected-Pages": ",".join(map(str, report["selected_pages"])),
-        "X-Fields-Found": str(len(report["concepts_found"])),
-        "X-Fields-Not-Found": str(len(report["concepts_not_found"])),
-        "X-Processing-Ms": str(r["timings"]["serverMs"]),
     })
 
 

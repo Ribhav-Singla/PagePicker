@@ -1,10 +1,12 @@
 # Page Picker API
 
-Send a PDF and an extraction schema. You get back a PDF that holds only the pages where the schema's fields appear.
+Send a PDF and an extraction schema. You get back a PDF that holds only the pages where the schema's fields appear, or those same pages as Markdown.
 
 ```
-POST /api/v1/relevant-pages
+POST https://pagepicker.vercel.app/api/v1/relevant-pages
 ```
+
+If you run the app yourself, use its address instead (for example `http://localhost:3000`).
 
 There is no sign-up and no key. The same reference is on the app's **API Docs** page (`/docs`), and `GET /api/v1/relevant-pages` returns it as JSON.
 
@@ -23,6 +25,8 @@ Send the request as `multipart/form-data`.
 |---|---|
 | `format=pdf` (default) | The response body is the trimmed PDF. A summary is in the response headers listed below. |
 | `format=json` | The response is JSON. It holds the PDF base64-encoded, plus the selected pages and the fields found and not found. |
+| `format=markdown` | The response body is the kept pages as Markdown (`text/markdown`), one `## Page N` section per page, with tables kept as Markdown tables. The summary headers are the same as for `format=pdf`. |
+| `markdown=true` | With `format=json`, adds a `markdown` field holding the Markdown of the kept pages. Can also be sent as a form field. |
 
 ## Response (`format=pdf`)
 
@@ -49,9 +53,12 @@ The body is the trimmed PDF, sent with `Content-Type: application/pdf` and `Cont
   "fieldsFound": { "policynumber": ["PolicyDetails.PolicyNumber"] },
   "fieldsNotFound": { "panno": ["ProposerDetail.PanNo"] },
   "pages": [{ "page": 1, "kept": true, "fields_found": ["address", "mobilenumber", "policynumber"] }],
-  "timings": { "pipelineMs": 9345, "serverMs": 9353 }
+  "markdown": "# policy (relevant pages)\n\n## Page 1\n...",
+  "timings": { "pipelineMs": 9345, "markdownMs": 1040, "serverMs": 10393 }
 }
 ```
+
+`markdown` and `timings.markdownMs` are present only when you send `markdown=true`.
 
 ## Errors
 
@@ -72,11 +79,29 @@ A request takes about 10–25 seconds for a 50-page PDF. Set your client's timeo
 **curl:** save the trimmed PDF and print the summary headers.
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/relevant-pages \
+curl -X POST https://pagepicker.vercel.app/api/v1/relevant-pages \
   -F "file=@policy.pdf" \
   -F "schema=@schema.json" \
   -F "minFields=3" \
   -D - -o policy_relevant.pdf
+```
+
+**curl:** get the kept pages as Markdown instead of a PDF.
+
+```bash
+curl -X POST "https://pagepicker.vercel.app/api/v1/relevant-pages?format=markdown" \
+  -F "file=@policy.pdf" \
+  -F "schema=@schema.json" \
+  -o policy_relevant.md
+```
+
+**curl:** get both the PDF (base64) and the Markdown in one JSON response.
+
+```bash
+curl -X POST "https://pagepicker.vercel.app/api/v1/relevant-pages?format=json" \
+  -F "file=@policy.pdf" \
+  -F "schema=@schema.json" \
+  -F "markdown=true"
 ```
 
 **Python (requests):**
@@ -86,7 +111,7 @@ import requests
 
 with open("policy.pdf", "rb") as pdf, open("schema.json", "rb") as schema:
     r = requests.post(
-        "http://localhost:3000/api/v1/relevant-pages",
+        "https://pagepicker.vercel.app/api/v1/relevant-pages",
         files={"file": pdf, "schema": schema},
         data={"minFields": "3"},
         timeout=300,
@@ -102,7 +127,7 @@ print("kept pages:", r.headers["X-Selected-Pages"])
 const form = new FormData();
 form.append("file", pdfFile);                       // a File or Blob
 form.append("schema", JSON.stringify(schema));
-const res = await fetch("http://localhost:3000/api/v1/relevant-pages?format=json", {
+const res = await fetch("https://pagepicker.vercel.app/api/v1/relevant-pages?format=json", {
   method: "POST",
   body: form,
 });
