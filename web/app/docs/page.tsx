@@ -196,7 +196,7 @@ export default function DocsPage() {
                   <tr>
                     <td><code>file</code></td>
                     <td>yes</td>
-                    <td>The PDF, up to 50 MB. <code>pdf</code> is accepted as the field name too.</td>
+                    <td>The PDF: up to 4.3 MB on the hosted (Vercel) version, 50 MB when self-hosted. <code>pdf</code> is accepted as the field name too.</td>
                   </tr>
                   <tr>
                     <td><code>schema</code></td>
@@ -304,8 +304,9 @@ export default function DocsPage() {
                 </thead>
                 <tbody>
                   <tr><td><code>400</code></td><td>Missing file or schema, schema not valid JSON, bad <code>format</code></td></tr>
-                  <tr><td><code>413</code></td><td>PDF over 50 MB or schema too long</td></tr>
+                  <tr><td><code>413</code></td><td>PDF over the size limit (4.3 MB hosted, 50 MB self-hosted) or schema too long</td></tr>
                   <tr><td><code>415</code></td><td>The file is not a PDF</td></tr>
+                  <tr><td><code>422</code></td><td>None of the schema&apos;s fields appear anywhere in the PDF (the schema doesn&apos;t fit this document), so there is no PDF to return</td></tr>
                   <tr><td><code>500</code></td><td>The pipeline failed on this PDF</td></tr>
                 </tbody>
               </table>

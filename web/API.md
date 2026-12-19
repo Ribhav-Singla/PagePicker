@@ -14,7 +14,7 @@ Send the request as `multipart/form-data`.
 
 | Field | Required | Description |
 |---|---|---|
-| `file` | yes | The PDF, up to 50 MB. The field can also be named `pdf`. |
+| `file` | yes | The PDF: up to 4.3 MB on the hosted (Vercel) version, 50 MB when self-hosted. The field can also be named `pdf`. |
 | `schema` | yes | The extraction schema as JSON, up to 20,000 characters. Send it as text (`-F "schema={...}"`) or as a file (`-F "schema=@schema.json"`). It can be template JSON (`{"FullName": "string"}`) or JSON Schema. |
 | `minFields` | no | A number from 1 to 10. The default is 3. A page is kept when at least this many schema fields appear on it. |
 | `aliases` | no | JSON of extra labels per field, sent as text or as a file. Example: `{"PlanID": ["UIN"]}`. |
@@ -60,8 +60,9 @@ Errors are returned as JSON in the form `{"error": "...", "detail": "..."}`.
 | Status | When |
 |---|---|
 | 400 | A field is missing, the schema is not valid JSON, or `format` has a bad value |
-| 413 | The PDF is over 50 MB or the schema is too long |
+| 413 | The PDF is over the size limit (4.3 MB hosted, 50 MB self-hosted) or the schema is too long |
 | 415 | The file is not a PDF |
+| 422 | None of the schema's fields appear anywhere in the PDF (the schema does not fit this document), so there is no PDF to return |
 | 500 | The pipeline failed on this PDF |
 
 A request takes about 10–25 seconds for a 50-page PDF. Set your client's timeout to at least 5 minutes.
@@ -113,5 +114,5 @@ const data = await res.json();                      // data.selectedPages, data.
 | Variable | Default | Purpose |
 |---|---|---|
 | `PAGE_PICKER_CORS_ORIGIN` | `*` | The browser origins allowed to call the API |
-| `PIPELINE_DIR` | the parent folder of `web/` | The folder that holds `relevant_pages_pipeline.py` |
-| `PYTHON_BIN` | `venv` inside `PIPELINE_DIR` | The Python interpreter to use |
+| `API_PORT` | `5328` | Local only: the port of the Python API that Next.js forwards `/api/*` to |
+| `PYTHON_BIN` | `../venv` Python | Local only: the Python interpreter that runs the API |

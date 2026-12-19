@@ -230,7 +230,11 @@ export default function Home() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) {
         setError({
-          message: data?.error ?? `Request failed (${res.status})`,
+          message:
+            data?.error ??
+            (res.status === 413
+              ? "The PDF is too large for the server (the hosted version accepts up to about 4 MB)."
+              : `Request failed (${res.status})`),
           detail: [data?.detail, `Failed after ${formatDuration(performance.now() - t0)}`]
             .filter(Boolean)
             .join("\n"),
