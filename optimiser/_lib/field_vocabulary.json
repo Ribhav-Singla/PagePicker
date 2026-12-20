@@ -1,0 +1,123 @@
+{
+  "_comment": [
+    "Extra labels documents use for a field, keyed by the field name in lower case with",
+    "separators removed (DateOfBirth, date_of_birth and dateOfBirth are all 'dateofbirth').",
+    "Values are regular expressions (case-insensitive unless they contain [A-Z]).",
+    "An entry is used only when the schema has a field of that name, so other schemas are",
+    "not affected. Container fields (objects/lists such as NomineeDetails) are looked for",
+    "only when they have an entry here. Add your own wordings freely."
+  ],
+  "dateofbirth": [
+    "date\\s*of\\s*birth",
+    "\\bdob\\b",
+    "birth\\s*date"
+  ],
+  "fullname": [
+    "\\bname\\b"
+  ],
+  "gender": [
+    "\\bgender\\b",
+    "\\bsex\\b"
+  ],
+  "relationwithproposer": [
+    "relation(ship)?"
+  ],
+  "dateofenrollment": [
+    "enrol",
+    "insured\\s*since",
+    "member\\s*since",
+    "\\(since\\)",
+    "first\\s*polic(y|ies)\\s*(inception|start)"
+  ],
+  "suminsured": [
+    "sum\\s*insured",
+    "cover\\s*amount"
+  ],
+  "heightininch": [
+    "\\bheight\\b"
+  ],
+  "weightinkgs": [
+    "\\bweight\\b(?!\\s*control)"
+  ],
+  "policynumber": [
+    "policy\\s*(no\\.?|number|#)"
+  ],
+  "policystartdate": [
+    "commencement",
+    "policy\\s*start",
+    "period\\s*from",
+    "\\bfrom\\b\\s*\\d"
+  ],
+  "policyenddate": [
+    "expiry",
+    "policy\\s*end",
+    "\\bto\\b\\s*\\d"
+  ],
+  "policyterminyears": [
+    "policy\\s*(period|term|tenure)"
+  ],
+  "premium": [
+    "premium"
+  ],
+  "noclaimbonus": [
+    "no\\s*claim\\s*bonus",
+    "\\bncb\\b",
+    "cumulative\\s*bonus",
+    "booster"
+  ],
+  "planname": [
+    "plan\\s*name",
+    "product\\s*name",
+    "plan\\s*opted",
+    "variant",
+    "name\\s*of\\s*(the\\s*)?(insurance\\s*)?(product|plan)"
+  ],
+  "planid": [
+    "plan\\s*id",
+    "\\buin\\b"
+  ],
+  "suppliername": [
+    "insurance\\s*co(mpany|\\.)?\\s*(ltd|limited)",
+    "insurer"
+  ],
+  "address": [
+    "address"
+  ],
+  "addressline1": [
+    "address"
+  ],
+  "pincode": [
+    "pin\\s*code",
+    "\\b\\d{6}\\b"
+  ],
+  "mobilenumber": [
+    "mobile",
+    "phone",
+    "contact\\s*no"
+  ],
+  "emailid": [
+    "e-?mail\\s*(id)?\\s*[:\\-]?\\s*[\\w.]+@"
+  ],
+  "panno": [
+    "\\bpan\\s*(no|number|card)?\\s*[:\\-]",
+    "\\b[A-Z]{5}\\d{4}[A-Z]\\b"
+  ],
+  "nomineedetails": [
+    "nominee"
+  ],
+  "preexistingdiseases": [
+    "pre[-\\s]?existing\\s*(disease|condition|illness)"
+  ],
+  "diseasename": [
+    "pre[-\\s]?existing\\s*(disease|condition|illness)",
+    "disease"
+  ],
+  "portalitydetails": [
+    "previous\\s*(insurer|policy)",
+    "ported\\s*from",
+    "portability\\s*details"
+  ],
+  "previousinsurername": [
+    "previous\\s*insurer"
+  ]
+}

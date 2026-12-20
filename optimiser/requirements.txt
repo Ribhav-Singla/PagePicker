@@ -1,0 +1,12 @@
+# Dependencies of index.py and _lib.
+# pageindex itself is vendored in _lib/pageindex WITHOUT its LLM dependencies.
+pypdfium2==5.15.2
+PyPDF2==3.0.1
+pillow==12.3.0
+PyYAML==6.0.5
+regex==2026.9.29
+python-dotenv==1.2.4
+requests==2.34.2
+sortedcontainers==2.4.0
+pdfplumber==0.11.10
+pdfminer.six==20260107
